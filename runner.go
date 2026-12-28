@@ -482,11 +482,21 @@ func HandleAsArtefact(dirpath string, token string, name string, content interfa
 		if !ok {
 			return false, nil
 		}
-		if toexpand["name"] != nil && toexpand["uri"] != nil && toexpand["contentType"] != nil {
+		// An artefact is a name, a URI and a contentType field - but the
+		// content type itself may be null: a browser gives none for a file
+		// type it does not know (.las, .step), and patchwork stores and sends
+		// that as null. Requiring a value wrote such inputs out as JSON and
+		// the command never saw the file. The field must still be there, so
+		// that an ordinary object with a name and a uri stays JSON.
+		artefactName, hasName := toexpand["name"].(string)
+		uri, hasUri := toexpand["uri"].(string)
+		rawType, hasType := toexpand["contentType"]
+		if hasName && hasUri && hasType {
+			contentType, _ := rawType.(string)
 			err := ReadArtefact(dirpath, token, name, Artefact{
-				name:        toexpand["name"].(string),
-				contentType: toexpand["contentType"].(string),
-				uri:         toexpand["uri"].(string),
+				name:        artefactName,
+				contentType: contentType,
+				uri:         uri,
 			})
 			return true, errors.WithStack(err)
 		}
